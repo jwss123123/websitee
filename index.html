@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>새벽 두시의 캠퍼스 | 2 AM Campus</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Noto Sans KR', sans-serif;
+      background: linear-gradient(160deg, #6f7fd8 0%, #8e7be0 45%, #b98ce6 78%, #e4a9dc 100%);
+      color: #ffffff;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+    .font-hand {
+      font-family: 'Gaegu', cursive;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.35; transform: scale(0.9); }
+      50% { opacity: 1; transform: scale(1.2); }
+    }
+    @keyframes cloudDrift {
+      0% { transform: translateX(-18px); }
+      50% { transform: translateX(18px); }
+      100% { transform: translateX(-18px); }
+    }
+    @keyframes flameFlicker {
+      0%, 100% { transform: scaleY(1) scaleX(1) rotate(-1deg); }
+      25% { transform: scaleY(1.07) scaleX(0.95) rotate(1.5deg); }
+      50% { transform: scaleY(0.96) scaleX(1.04) rotate(-1.5deg); }
+      75% { transform: scaleY(1.05) scaleX(0.97) rotate(1deg); }
+    }
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-float-slow { animation: floatSlow 5s ease-in-out infinite; }
+    .animate-twinkle { animation: twinkle 3.2s ease-in-out infinite; }
+    .animate-cloud-drift { animation: cloudDrift 14s ease-in-out infinite; }
+    .animate-flame { animation: flameFlicker 0.9s ease-in-out infinite; transform-origin: bottom center; }
+    .animate-fade-in { animation: fadeSlideIn 0.35s ease-out forwards; }
+    .glass-dawn {
+      background: rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.42);
+      box-shadow: 0 12px 32px rgba(72, 54, 138, 0.16);
+    }
+    .glass-dawn-strong {
+      background: rgba(255, 255, 255, 0.30);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      box-shadow: 0 16px 40px rgba(72, 54, 138, 0.2);
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo } = React;
+
+    // ---------------------------------------------------------
+    // 1. 유틸리티: 닉네임, 개인정보 필터(PII Guard), 비속어/초성/우회 필터
+    // ---------------------------------------------------------
+    const ADJECTIVES = ['달빛머금은', '새벽산책', '은하수건너', '라벤더바람', '별빛담은', '조용한파도', '따뜻한코코아', '몽환적인', '구름위걷는', '잔잔한물결'];
+    const NOUNS = ['여우', '고양이', '수달', '토끼', '다람쥐', '부엉이', '고래', '펭귄', '사슴', '고슴도치'];
+
+    function generateNickname() {
+      const adj = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
+      const noun = NOUNS[Math.floor(Math.random() * NOUNS.length)];
+      const num = Math.floor(10 + Math.random() * 89);
+      return `${adj}${noun}${num}`;
+    }
+
+    // 실수로 개인정보(전화번호, 이메일, 메신저/계정/계좌 등)를 남기지 않도록 사전 차단
+    function containsPersonalInfo(text) {
+      if (!text) return null;
+      const phoneRegex = /(?:01[016789]|02|0[3-6][1-5])[-.\s]?\d{3,4}[-.\s]?\d{4}/;
+      if (phoneRegex.test(text)) return '전화번호로 보이는 숫자가 포함되어 있어 안전을 위해 전송이 차단되었습니다.';
+
+      const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
+      if (emailRegex.test(text)) return '이메일 주소가 포함되어 있어 익명 보호를 위해 전송이 차단되었습니다.';
+
+      const socialHandleRegex = /(?:카톡|카카오톡|인스타|instagram|아이디|id\s*[:：]|라인|텔레그램|오픈채팅|오카방)\s*[:：]?\s*[a-zA-Z0-9._-]{3,}/i;
+      if (socialHandleRegex.test(text)) return '외부 메신저나 SNS 아이디가 포함되어 있어 전송이 차단되었습니다.';
+
+      const accountRegex = /\b\d{3,6}-\d{2,6}-\d{3,8}\b/;
+      if (accountRegex.test(text)) return '계좌번호 형식이 포함되어 있어 전송이 차단되었습니다.';
+
+      return null;
+    }
+
+    // 리그오브레전드 수준 욕설 / 초성 / 가족비하 / 우회 표현 필터
+    const BANNED_PATTERNS = [
+      // 일반/강한 욕설 및 변형
+      '시발', '씨발', '시팔', '씨팔', '쉽알', '십알', '슈발', '쓔발', '시벌', '씨벌', '개새끼', '개색기', '개쉑', '개세끼',
+      '병신', '븅신', '빙신', '병딱', '병맛', '지랄', '지럴', '즤랄', '닥쳐', '꺼져', '미친놈', '미친년', '또라이', '돌아이',
+      '존나', '졸라', '조까', '좆같', '좆도', '좆밥', '좉', '보지', '자지', '걸레', '창녀', '화냥', '찐따', '정신병자',
+      '장애인비하', '느금마', '느개비', '니애미', '니에미', '네애미', '네에미', '애미뒤진', '애비뒤진', '창놈', '호로새끼',
+      '염병', '엠창', '한남충', '김치녀', '틀딱', '급식충', '재기해', '자살해', '뒤져라', '뒤진다', '죽어라',
+      // 초성 욕설
+      'ㅅㅂ', 'ㅆㅂ', 'ㅅㅍ', 'ㅆㅍ', 'ㅂㅅ', 'ㅄ', 'ㅈㄹ', 'ㅈㄴ', 'ㅈㄱ', 'ㄲㅈ', 'ㄷㅊ', 'ㄴㄱㅁ', 'ㄴㅇㅁ', 'ㄱㅅㄲ'
+    ];
+
+    const SAFE_EXCEPTIONS = ['새벽', '공부', '과제', '시험', '발표', '친구', '연애', '진로', '취업', '면접', '졸업', '휴식', '위로', '응원', '산책', '호수', '달빛', '별빛', '라벤더', '마음'];
+
+    function normalizeForProfanity(input) {
+      let cleaned = (input || '').toLowerCase();
+      // 숫자/기호 우회 치환 (예: 시1발 -> 시발, ㅅ.ㅂ -> ㅅㅂ)
+      cleaned = cleaned
+        .replace(/1/g, '이')
+        .replace(/0/g, '오')
+        .replace(/3/g, '삼')
+        .replace(/4/g, '사')
+        .replace(/7/g, '칠')
+        .replace(/8/g, '팔')
+        .replace(/[^가-힣ㄱ-ㅎㅏ-ㅣa-z0-9]/g, '');
+      return cleaned;
+    }
+
+    function containsProfanity(text) {
+      if (!text) return false;
+      const rawLower = text.toLowerCase();
+      // 안전 단어가 포함된 문장 중 우연한 글자 겹침 방지
+      const hasSafeWord = SAFE_EXCEPTIONS.some(w => rawLower.includes(w));
+      const normalized = normalizeForProfanity(text);
+      const compactRaw = rawLower.replace(/\s+/g, '');
+
+      for (const bad of BANNED_PATTERNS) {
+        const cleanBad = bad.toLowerCase().replace(/\s+/g, '');
+        if (cleanBad.length <= 2) {
+          // 짧은 초성이나 단어는 단어 경계 또는 공백/특수문자 구분으로 매칭
+          const tokens = rawLower.split(/[\s,.!?\n\r~@#$%^&*()_+=[\]{}|\\;:'"<>/-]+/);
+          if (tokens.includes(cleanBad)) return true;
+        } else {
+          if (normalized.includes(cleanBad) || compactRaw.includes(cleanBad)) {
+            if (hasSafeWord && cleanBad.length <= 3) continue;
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    // ---------------------------------------------------------
+    // 2. 사운드 합성기 (Web Audio API: 장작불, 빗소리, 새벽 피아노)
+    // ---------------------------------------------------------
+    class DawnSoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.activeType = null;
+        this.noiseNode = null;
+        this.intervalId = null;
+        this.volume = 0.45;
+      }
+
+      ensureContext() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.volume;
+          this.masterGain.connect(this.ctx.destination);
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      setVolume(val) {
+        this.volume = val;
+        if (this.masterGain && this.ctx) {
+          this.masterGain.gain.setTargetAtTime(val, this.ctx.currentTime, 0.08);
+        }
+      }
+
+      stop() {
+        this.activeType = null;
+        if (this.intervalId) {
+          clearInterval(this.intervalId);
+          this.intervalId = null;
+        }
+        if (this.noiseNode) {
+          try { this.noiseNode.stop(); } catch (e) {}
+          try { this.noiseNode.disconnect(); } catch (e) {}
+          this.noiseNode = null;
+        }
+      }
+
+      play(type) {
+        this.stop();
+        this.ensureContext();
+        this.activeType = type;
+
+        if (type === 'fire') {
+          // 장작 타는 소리: 저역 노이즈 + 불씨 탁탁 소리
+          const bufferSize = this.ctx.sampleRate * 2;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+          noise.loop = true;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 340;
+
+          const fireGain = this.ctx.createGain();
+          fireGain.gain.value = 0.28;
+
+          noise.connect(filter);
+          filter.connect(fireGain);
+          fireGain.connect(this.masterGain);
+          noise.start();
+          this.noiseNode = noise;
+
+          this.intervalId = setInterval(() => {
+            if (this.activeType !== 'fire' || !this.ctx) return;
+            if (Math.random() > 0.45) {
+              const osc = this.ctx.createOscillator();
+              const popGain = this.ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(140 + Math.random() * 260, this.ctx.currentTime);
+              osc.frequency.exponentialRampToValueAtTime(55, this.ctx.currentTime + 0.045);
+              popGain.gain.setValueAtTime(0.08 + Math.random() * 0.08, this.ctx.currentTime);
+              popGain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.05);
+              osc.connect(popGain);
+              popGain.connect(this.masterGain);
+              osc.start();
+              osc.stop(this.ctx.currentTime + 0.055);
+            }
+          }, 240);
+        } else if (type === 'rain') {
+          // 부드러운 새벽 빗소리: 밴드패스 노이즈
+          const bufferSize = this.ctx.sampleRate * 2;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          let lastOut = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            data[i] = (lastOut + 0.04 * white) / 1.04;
+            lastOut = data[i];
+            data[i] *= 2.4;
+          }
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+          noise.loop = true;
+
+          const bandpass = this.ctx.createBiquadFilter();
+          bandpass.type = 'bandpass';
+          bandpass.frequency.value = 1150;
+          bandpass.Q.value = 0.65;
+
+          const rainGain = this.ctx.createGain();
+          rainGain.gain.value = 0.35;
+
+          noise.connect(bandpass);
+          bandpass.connect(rainGain);
+          rainGain.connect(this.masterGain);
+          noise.start();
+          this.noiseNode = noise;
+        } else if (type === 'piano') {
+          // 잔잔한 새벽 피아노 아르페지오 (C maj7 / F maj7 / Am7)
+          const notes = [261.63, 329.63, 392.00, 493.88, 349.23, 440.00, 523.25, 220.00, 261.63, 329.63];
+          let idx = 0;
+          const playNote = () => {
+            if (this.activeType !== 'piano' || !this.ctx) return;
+            const freq = notes[idx % notes.length];
+            idx++;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const sub = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+            sub.type = 'triangle';
+            sub.frequency.setValueAtTime(freq * 0.5, now);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.14, now + 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + 2.4);
+
+            const subGain = this.ctx.createGain();
+            subGain.gain.value = 0.25;
+
+            osc.connect(gain);
+            sub.connect(subGain);
+            subGain.connect(gain);
+            gain.connect(this.masterGain);
+
+            osc.start(now);
+            sub.start(now);
+            osc.stop(now + 2.5);
+            sub.stop(now + 2.5);
+          };
+          playNote();
+          this.intervalId = setInterval(playNote, 1350);
+        }
+      }
+    }
+
+    const soundEngine = new DawnSoundEngine();
+
+    // ---------------------------------------------------------
+    // 3. 공용 배경 (레퍼런스 감성의 밝고 몽환적인 새벽 하늘 & 호수)
+    // ---------------------------------------------------------
+    function DawnSkyBackground({ variant = 'landing', parallax = { x: 0, y: 0 } }) {
+      const stars = useMemo(() => (
+        Array.from({ length: 36 }, (_, i) => ({
+          id: i,
+          top: `${4 + ((i * 19) % 52)}%`,
+          left: `${3 + ((i * 29) % 94)}%`,
+          size: (i % 3) + 2,
+          delay: `${(i % 7) * 0.45}s`
+        }))
+      ), []);
+
+      return (
+        <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none select-none">
+          {/* 밝고 포근한 새벽 하늘 그라데이션 */}
+          <div
+            className="absolute inset-0 transition-all duration-700"
+            style={{
+              background: variant === 'forest'
+                ? 'linear-gradient(175deg, #5d6bc7 0%, #7d6cd4 45%, #a887db 76%, #d99ed4 100%)'
+                : variant === 'arcade'
+                ? 'linear-gradient(165deg, #688ce6 0%, #8b7ee6 48%, #c393eb 82%, #efb6e4 100%)'
+                : 'linear-gradient(165deg, #6b84de 0%, #8c7be3 44%, #c091e8 76%, #eab1e1 100%)'
+            }}
+          />
+
+          {/* 반짝이는 별빛 */}
+          {stars.map((s) => (
+            <div
+              key={s.id}
+              className="absolute rounded-full bg-white animate-twinkle"
+              style={{
+                top: s.top,
+                left: s.left,
+                width: `${s.size}px`,
+                height: `${s.size}px`,
+                animationDelay: s.delay,
+                boxShadow: '0 0 8px rgba(255,255,255,0.85)'
+              }}
+            />
+          ))}
+
+          {/* 연보라 & 핑크빛 새벽 구름 */}
+          <div
+            className="absolute top-[16%] left-[8%] w-72 h-24 rounded-full blur-2xl opacity-65 animate-cloud-drift"
+            style={{ background: 'linear-gradient(90deg, #f7c7ec, #c9b8ff)' }}
+          />
+          <div
+            className="absolute top-[22%] right-[10%] w-80 h-28 rounded-full blur-2xl opacity-60 animate-cloud-drift"
+            style={{ background: 'linear-gradient(90deg, #d5c4ff, #f9cbe8)', animationDelay: '-5s' }}
+          />
+
+          {/* 커다란 로즈 피치 보름달 */}
+          <div
+            className="absolute left-1/2 -translate-x-1/2 top-[15%] transition-transform duration-300"
+            style={{
+              transform: `translate(calc(-50% + ${parallax.x * 0.4}px), ${parallax.y * 0.4}px)`
+            }}
+          >
+            <div
+              className="w-40 h-40 md:w-52 md:h-52 rounded-full"
+              style={{
+                background: 'radial-gradient(circle at 35% 32%, #ffe7d6 0%, #ffb8c6 48%, #e98ec8 100%)',
+                boxShadow: '0 0 70px rgba(255, 196, 214, 0.78), 0 0 130px rgba(212, 165, 255, 0.45)'
+              }}
+            />
+          </div>
+
+          {/* 멀리 보이는 산 실루엣 */}
+          <svg
+            viewBox="0 0 1440 320"
+            className="absolute bottom-[34%] left-0 w-full h-40 md:h-52 opacity-80"
+            preserveAspectRatio="none"
+            style={{ transform: `translateX(${parallax.x * 0.6}px)` }}
+          >
+            <path
+              fill="#6f72c7"
+              d="M0,224L140,170L310,235L490,145L690,220L880,130L1090,210L1280,155L1440,195L1440,320L0,320Z"
+            />
+            <path
+              fill="#5d61b5"
+              d="M0,260L210,205L420,255L640,185L860,248L1120,175L1340,235L1440,215L1440,320L0,320Z"
+            />
+          </svg>
+
+          {/* 호수와 달빛 반사 */}
+          <div
+            className="absolute bottom-0 left-0 right-0 h-[36%]"
+            style={{
+              background: 'linear-gradient(180deg, #6482d6 0%, #5572c7 52%, #4a64b8 100%)'
+            }}
+          >
+            <div
+              className="mx-auto mt-3 w-36 md:w-48 h-24 rounded-full blur-md opacity-55"
+              style={{
+                background: 'radial-gradient(ellipse at center, rgba(255,196,216,0.85), rgba(180,164,255,0.2) 70%, transparent)'
+              }}
+            />
+          </div>
+        </div>
+      );
+    }
+
+    // ---------------------------------------------------------
+    // 4. 공용 상단바 & 안전 안내
+    // ---------------------------------------------------------
+    function TopBar({ page, setPage, nickname, onRegenNickname, customNick, setCustomNick }) {
+      const [editing, setEditing] = useState(false);
+      const [draftNick, setDraftNick] = useState(nickname);
+
+      useEffect(() => {
+        setDraftNick(nickname);
+      }, [nickname]);
+
+      const pageLabels = {
+        landing: '새벽 두시의 캠퍼스',
+        map: '새벽 캠퍼스 지도',
+        forest: '마음의 숲 · 불멍 휴식',
+        mailbox: '별빛 우체통 · 익명 고민',
+        lounge: '달빛 라운지 · 실시간 익명 채팅',
+        arcade: '꿈의 오락실 · 미니게임'
+      };
+
+      const saveNick = () => {
+        const trimmed = draftNick.trim();
+        if (!trimmed) return;
+        if (containsProfanity(trimmed)) {
+          alert('부적절한 표현이 포함되어 닉네임을 변경할 수 없습니다.');
+          return;
+        }
+        setCustomNick(trimmed.slice(0, 14));
+        setEditing(false);
+      };
+
+      return (
+        <header className="sticky top-0 z-30 px-4 py-3 flex flex-wrap items-center justify-between gap-2 glass-dawn border-b border-white/30">
+          <div className="flex items-center gap-2.5">
+            {page !== 'landing' && page !== 'map' && (
+              <button
+                onClick={() => setPage('map')}
+                className="px-3 py-1.5 rounded-full text-xs md:text-sm font-medium bg-white/25 hover:bg-white/40 text-white transition cursor-pointer"
+              >
+                ← 캠퍼스로 돌아가기
+              </button>
+            )}
+            {page === 'map' && (
+              <button
+                onClick={() => setPage('landing')}
+                className="px-3 py-1.5 rounded-full text-xs md:text-sm font-medium bg-white/20 hover:bg-white/35 text-white transition cursor-pointer"
+              >
+                ⌂ 입구로
+              </button>
+            )}
+            <span className="font-hand text-xl md:text-2xl font-bold tracking-wide text-white drop-shadow">
+              {pageLabels[page] || '새벽 두시의 캠퍼스'}
+            </span>
+          </div>
+
+          {page !== 'landing' && (
+            <div className="flex items-center gap-2 text-xs md:text-sm">
+              {editing ? (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    value={draftNick}
+                    onChange={(e) => setDraftNick(e.target.value)}
+                    maxLength={14}
+                    className="px-2.5 py-1 rounded-lg bg-white/90 text-indigo-950 text-xs outline-none w-32"
+                    placeholder="익명 닉네임"
+                  />
+                  <button
+                    onClick={saveNick}
+                    className="px-2.5 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white text-xs cursor-pointer"
+                  >
+                    저장
+                  </button>
+                  <button
+                    onClick={() => setEditing(false)}
+                    className="px-2 py-1 rounded-lg bg-white/20 text-white text-xs cursor-pointer"
+                  >
+                    취소
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <span className="px-3 py-1 rounded-full bg-white/25 text-white font-medium">
+                    🌙 {nickname}
+                  </span>
+                  <button
+                    onClick={() => setEditing(true)}
+                    className="px-2.5 py-1 rounded-full bg-white/20 hover:bg-white/35 text-white text-xs transition cursor-pointer"
+                  >
+                    닉네임 수정
+                  </button>
+                  <button
+                    onClick={onRegenNickname}
+                    className="px-2.5 py-1 rounded-full bg-white/20 hover:bg-white/35 text-white text-xs transition cursor-pointer"
+                    title="랜덤 닉네임 다시 뽑기"
+                  >
+                    🎲
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </header>
+      );
+    }
+
+    // ---------------------------------------------------------
+    // 5. 첫 번째 페이지: 메인 랜딩
+    // ---------------------------------------------------------
+    function LandingPage({ onEnter }) {
+      return (
+        <section className="min-h-[calc(100vh-56px)] flex flex-col items-center justify-center text-center px-5 py-12 animate-fade-in">
+          <div className="glass-dawn-strong rounded-3xl max-w-xl w-full px-6 py-10 md:px-10 md:py-12 animate-float-slow">
+            <p className="inline-block px-4 py-1 rounded-full text-xs md:text-sm bg-white/25 text-white mb-4 tracking-wider">
+              2:00 AM · QUIET SANCTUARY FOR UNIVERSITY STUDENTS
+            </p>
+            <h1 className="font-hand text-4xl md:text-6xl font-bold text-white drop-shadow-[0_4px_18px_rgba(88,58,158,0.45)] mb-4">
+              새벽 두시의 캠퍼스
+            </h1>
+            <p className="text-base md:text-lg font-medium text-white/95 mb-2">
+              잠들지 못한 당신을 위한 작은 쉼터.
+            </p>
+            <p className="text-sm md:text-base text-white/90 leading-relaxed mb-8">
+              오늘 하루도 참 수고 많았어. 여기서는 잠시 모든 것을 내려놓아도 괜찮아.
+              <br />
+              아무것도 잘하지 않아도 되는 곳에서 가만히 숨을 골라봐.
+            </p>
+            <button
+              onClick={onEnter}
+              className="px-8 py-3.5 rounded-2xl font-bold text-base md:text-lg text-indigo-950 bg-gradient-to-r from-pink-100 via-white to-lavender-100 hover:scale-[1.03] active:scale-[0.99] transition shadow-[0_0_28px_rgba(255,220,245,0.85)] cursor-pointer"
+            >
+              [ 캠퍼스 입장하기 ]
+            </button>
+          </div>
+        </section>
+      );
+    }
+
+    // ---------------------------------------------------------
+    // 6. 두 번째 페이지: 캠퍼스 지도
+    // ---------------------------------------------------------
+    function CampusMapPage({ setPage }) {
+      const [hovered, setHovered] = useState(null);
+      const [showGuide, setShowGuide] = useState(false);
+
+      const buildings = [
+        {
+          id: 'forest',
+          name: '마음의 숲',
+          badge: '불멍 & 사운드',
+          desc: '아무 생각 없이 잠시 쉬어 가는 곳',
+          detail: '모닥불 불멍 애니메이션, 잔잔한 소리(장작/빗소리/피아노), 위로 문구, 휴식 타이머',
+          emoji: '🌲🔥',
+          posClass: 'md:top-[18%] md:left-[12%]'
+        },
+        {
+          id: 'mailbox',
+          name: '별빛 우체통',
+          badge: '익명 고민 게시판',
+          desc: '마음속에 담아둔 이야기를 별에게 보내는 곳',
+          detail: '카테고리별 익명 고민 편지 작성, 공감 누르기, 따뜻한 위로 댓글 남기기',
+          emoji: '✉️✨',
+          posClass: 'md:top-[20%] md:right-[12%]'
+        },
+        {
+          id: 'lounge',
+          name: '달빛 라운지',
+          badge: '실시간 익명 채팅',
+          desc: '누군가와 조용히 이야기를 나누고 싶은 밤',
+          detail: '주제별 채팅방 참여 및 새 방 개설, 비밀방 설정, 실시간 익명 대화',
+          emoji: '🌙💬',
+          posClass: 'md:bottom-[18%] md:left-[15%]'
+        },
+        {
+          id: 'arcade',
+          name: '꿈의 오락실',
+          badge: '가벼운 미니게임',
+          desc: '잠시 고민을 잊고 작은 즐거움을 찾는 곳',
+          detail: '별 모으기, 별자리 연결하기, 오늘의 행운 별 뽑기',
+          emoji: '🎮⭐',
+          posClass: 'md:bottom-[18%] md:right-[15%]'
+        }
+      ];
+
+      return (
+        <section className="max-w-5xl mx-auto px-4 py-6 md:py-8 animate-fade-in">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 className="font-hand text-3xl md:text-4xl font-bold text-white drop-shadow">
+                새벽 캠퍼스 지도
+              </h2>
+              <p className="text-xs md:text-sm text-white/90">
+                가고 싶은 건물을 눌러 안으로 들어가 보세요.
+              </p>
+            </div>
+            <button
+              onClick={() => setShowGuide(true)}
+              className="px-4 py-2 rounded-xl text-xs md:text-sm font-semibold glass-dawn hover:bg-white/35 text-white transition cursor-pointer"
+            >
+              [ 캠퍼스 안내 ]
+            </button>
+          </div>
+
+          {/* 캠퍼스 맵 보드 */}
+          <div className="relative rounded-3xl glass-dawn-strong p-5 md:p-8 min-h-[460px] md:min-h-[520px] overflow-hidden">
+            {/* 중앙 달빛 연못 & 산책로 장식 */}
+            <div className="hidden md:flex flex-col items-center justify-center absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 rounded-full bg-gradient-to-br from-sky-200/45 via-purple-200/35 to-pink-200/45 border border-white/45 shadow-inner pointer-events-none">
+              <span className="text-2xl mb-1">💧</span>
+              <span className="font-hand text-xl font-bold text-white">달빛 연못</span>
+              <span className="text-[11px] text-white/85">산책로 중심 광장</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:block gap-4 relative z-10 h-full">
+              {buildings.map((b) => (
+                <button
+                  key={b.id}
+                  onClick={() => setPage(b.id)}
+                  onMouseEnter={() => setHovered(b)}
+                  onMouseLeave={() => setHovered(null)}
+                  className={`${b.posClass} md:absolute md:w-64 text-left p-5 rounded-2xl glass-dawn hover:bg-white/35 hover:scale-[1.03] hover:shadow-[0_0_24px_rgba(255,255,255,0.45)] transition cursor-pointer`}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-2xl">{b.emoji}</span>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] bg-white/25 text-white">
+                      {b.badge}
+                    </span>
+                  </div>
+                  <div className="font-hand text-2xl font-bold text-white mb-1">{b.name}</div>
+                  <p className="text-xs text-white/90">{b.desc}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 호버 상세 프리뷰 바 */}
+          <div className="mt-4 min-h-[52px] rounded-2xl glass-dawn px-4 py-3 flex items-center justify-between text-xs md:text-sm text-white/95">
+            {hovered ? (
+              <span>
+                <strong>{hovered.name}</strong> — {hovered.detail}
+              </span>
+            ) : (
+              <span>마우스를 올리거나 건물을 클릭해 각 공간의 역할을 확인해 보세요.</span>
+            )}
+          </div>
+
+          {/* 캠퍼스 안내 모달 */}
+          {showGuide && (
+            <div className="fixed inset-0 z-50 bg-indigo-950/45 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="glass-dawn-strong rounded-3xl max-w-lg w-full p-6 text-white animate-fade-in">
+                <h3 className="font-hand text-3xl font-bold mb-3">새벽 캠퍼스 공간 안내</h3>
+                <ul className="space-y-2.5 text-sm text-white/95 mb-6">
+                  <li><strong>🌲 마음의 숲:</strong> 모닥불을 바라보며 소리와 위로 문구, 타이머로 쉬는 곳</li>
+                  <li><strong>✉️ 별빛 우체통:</strong> 익명으로 고민 편지를 올리고 서로 공감과 댓글을 나누는 곳</li>
+                  <li><strong>🌙 달빛 라운지:</strong> 주제별 채팅방에서 실시간으로 익명 대화를 나누는 곳</li>
+                  <li><strong>🎮 꿈의 오락실:</strong> 간단한 별 게임과 오늘의 행운 메시지로 기분을 환기하는 곳</li>
+                </ul>
+                <button
+                  onClick={() => setShowGuide(false)}
+                  className="w-full py-2.5 rounded-xl bg-white text-indigo-950 font-bold text-sm hover:bg-pink-50 transition cursor-pointer"
+                >
+                  닫기
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      );
+    }
+
+    // ---------------------------------------------------------
+    // 7. 세 번째 페이지: 마음의 숲 (불멍, 소리, 위로 문구, 타이머)
+    // ---------------------------------------------------------
+    const COMFORT_QUOTES = [
+      '조금 늦어도 괜찮아. 너만의 속도로 가면 돼.',
+      '오늘 아무것도 이루지 못했어도 괜찮아.',
+      '모든 것을 잘하려고 애쓰지 않아도 돼.',
+      '지금 이 순간만큼은 아무 걱정 하지 않아도 괜찮아.',
+      '스스로를 다그치던 마음을 잠시 내려놓아도 돼.'
+    ];
+
+    function ForestPage() {
+      const [soundType, setSoundType] = useState(null); // 'fire' | 'rain' | 'piano' | null
+      const [volume, setVolume] = useState(0.45);
+      const [quoteIdx, setQuoteIdx] = useState(0);
+      const [timerMinutes, setTimerMinutes] = useState(null); // 5 | 10 | 15 | null
+      const [secondsLeft, setSecondsLeft] = useState(null);
+      const [timerDone, setTimerDone] = useState(false);
+
+      useEffect(() => {
+        const qTimer = setInterval(() => {
+          setQuoteIdx((prev) => (prev + 1) % COMFORT_QUOTES.length);
+        }, 7500);
+        return () => clearInterval(qTimer);
+      }, []);
+
+      useEffect(() => {
+        soundEngine.setVolume(volume);
+      }, [volume]);
+
+      useEffect(() => {
+        return () => soundEngine.stop();
+      }, []);
+
+      useEffect(() => {
+        if (secondsLeft === null || secondsLeft <= 0) return;
+        const interval = setInterval(() => {
+          setSecondsLeft((prev) => {
+            if (prev <= 1) {
+              clearInterval(interval);
+              setTimerDone(true);
+              return 0;
+            }
+            return prev - 1;
+          });
+        }, 1000);
+        return () => clearInterval(interval);
+      }, [secondsLeft]);
+
+      const toggleSound = (type) => {
+        if (soundType === type) {
+          soundEngine.stop();
+          setSoundType(null);
+        } else {
+          soundEngine.play(type);
+          setSoundType(type);
+        }
+      };
+
+      const startTimer = (mins) => {
+        setTimerDone(false);
+        if (mins === null) {
+          setTimerMinutes(null);
+          setSecondsLeft(null);
+        } else {
+          setTimerMinutes(mins);
+          setSecondsLeft(mins * 60);
+        }
+      };
+
+      const formatTime = (sec) => {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      };
+
+      return (
+        <section className="max-w-4xl mx-auto px-4 py-6 md:py-8 animate-fade-in">
+          <div className="glass-dawn-strong rounded-3xl p-6 md:p-8 text-center mb-6">
+            <p className="text-xs uppercase tracking-widest text-white/80 mb-2">FOREST OF MIND · 불멍 휴식</p>
+            <h2 className="font-hand text-3xl md:text-4xl font-bold mb-6">마음의 숲</h2>
+
+            {/* 불멍 모닥불 애니메이션 */}
+            <div className="relative mx-auto w-56 h-56 md:w-64 md:h-64 rounded-full flex flex-col items-center justify-end pb-6 mb-6 overflow-hidden bg-gradient-to-b from-indigo-950/35 via-purple-900/35 to-amber-500/25 border border-white/35 shadow-[0_0_50px_rgba(255,185,120,0.28)]">
+              <div className="relative flex items-end justify-center h-32 w-28 animate-flame">
+                <div className="w-16 h-24 rounded-t-full rounded-bl-full bg-gradient-to-t from-orange-500 via-amber-300 to-yellow-100 blur-[1px] opacity-95" />
+                <div className="absolute bottom-0 w-9 h-14 rounded-t-full bg-gradient-to-t from-amber-200 to-white opacity-90" />
+              </div>
+              {/* 장작 */}
+              <div className="flex items-center gap-1 mt-1">
+                <div className="w-14 h-3.5 rounded-full bg-amber-950 rotate-12 border border-amber-700/50" />
+                <div className="w-14 h-3.5 rounded-full bg-amber-900 -rotate-12 border border-amber-700/50" />
+              </div>
+            </div>
+
+            {/* 위로 문구 */}
+            <div className="min-h-[60px] flex items-center justify-center px-3 mb-6">
+              <p className="font-hand text-2xl md:text-3xl text-white drop-shadow animate-fade-in" key={quoteIdx}>
+                “{COMFORT_QUOTES[quoteIdx]}”
+              </p>
+            </div>
+
+            {/* 사운드 컨트롤 */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-left bg-white/15 rounded-2xl p-4 border border-white/25">
+              <div>
+                <div className="text-xs font-semibold text-white/90 mb-2">🎧 잔잔한 배경 소리</div>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: 'fire', label: '🔥 장작 소리' },
+                    { id: 'rain', label: '🌧️ 빗소리' },
+                    { id: 'piano', label: '🎹 새벽 피아노' }
+                  ].map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => toggleSound(item.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                        soundType === item.id
+                          ? 'bg-white text-indigo-950 shadow'
+                          : 'bg-white/20 hover:bg-white/30 text-white'
+                      }`}
+                    >
+                      {soundType === item.id ? `${item.label} (재생 중)` : item.label}
+                    </button>
+                  ))}
+                  {soundType && (
+                    <button
+                      onClick={() => toggleSound(soundType)}
+                      className="px-3 py-1.5 rounded-xl text-xs bg-rose-200/30 hover:bg-rose-200/45 text-white cursor-pointer"
+                    >
+                      🔇 끄기
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between text-xs font-semibold text-white/90 mb-2">
+                  <span>🔊 볼륨 조절</span>
+                  <span>{Math.round(volume * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={volume}
+                  onChange={(e) => setVolume(parseFloat(e.target.value))}
+                  className="w-full accent-pink-200 cursor-pointer"
+                />
+                <p className="text-[11px] text-white/80 mt-1">
+                  브라우저 정책에 따라 버튼을 직접 눌러 소리를 시작할 수 있습니다.
+                </p>
+              </div>
+            </div>
+
+            {/* 휴식 타이머 */}
+            <div className="mt-4 bg-white/15 rounded-2xl p-4 border border-white/25 text-left">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span className="text-xs font-semibold text-white/90">⏳ 휴식 타이머</span>
+                {secondsLeft !== null && (
+                  <span className="font-mono text-sm font-bold px-3 py-0.5 rounded-full bg-white/25">
+                    남은 시간 {formatTime(secondsLeft)}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[5, 10, 15].map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => startTimer(m)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                      timerMinutes === m && secondsLeft > 0
+                        ? 'bg-white text-indigo-950'
+                        : 'bg-white/20 hover:bg-white/30 text-white'
+                    }`}
+                  >
+                    {m}분 휴식
+                  </button>
+                ))}
+                <button
+                  onClick={() => startTimer(null)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                    timerMinutes === null
+                      ? 'bg-white text-indigo-950'
+                      : 'bg-white/20 hover:bg-white/30 text-white'
+                  }`}
+                >
+                  시간 제한 없이 머물기
+                </button>
+              </div>
+              {timerDone && (
+                <p className="mt-3 text-xs md:text-sm text-pink-100 font-medium animate-fade-in">
+                  ✨ 설정한 휴식 시간이 끝났어요. 원한다면 조금 더 머물러도 좋아요.
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    // ---------------------------------------------------------
+    // 8. 네 번째 페이지: 별빛 우체통 (실제 사람 작성만 허용, 공감/댓글/신고/삭제)
+    // ---------------------------------------------------------
+    const CATEGORIES = ['전체', '학업 및 성적', '취업 및 진로', '인간관계', '연애', '경제적 고민', '미래에 대한 불안', '기타'];
+    const MAILBOX_STORAGE_KEY = 'campus_2am_mailbox_v1';
+
+    function MailboxPage({ sessionId, nickname }) {
+      const [posts, setPosts] = useState(() => {
+        try {
+          const saved = localStorage.getItem(MAILBOX_STORAGE_KEY);
+          return saved ? JSON.parse(saved) : [];
+        } catch {
+          return [];
+        }
+      });
+      const [categoryFilter, setCategoryFilter] = useState('전체');
+      const [title, setTitle] = useState('');
+      const [content, setContent] = useState('');
+      const [category, setCategory] = useState('학업 및 성적');
+      const [errorMsg, setErrorMsg] = useState('');
+      const [lastPostAt, setLastPostAt] = useState(0);
+      const [selectedPostId, setSelectedPostId] = useState(null);
+      const [commentText, setCommentText] = useState('');
+      const [commentError, setCommentError] = useState('');
+      const [lastCommentAt, setLastCommentAt] = useState(0);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(MAILBOX_STORAGE_KEY, JSON.stringify(posts));
+        } catch {}
+      }, [posts]);
+
+      const handleCreatePost = (e) => {
+        e.preventDefault();
+        setErrorMsg('');
+
+        const now = Date.now();
+        if (now - lastPostAt < 10000) {
+          setErrorMsg('연속 작성을 막기 위해 잠시 후(약 10초 뒤) 다시 보내주세요.');
+          return;
+        }
+
+        const cleanTitle = title.trim();
+        const cleanContent = content.trim();
+        if (!cleanTitle || !cleanContent) {
+          setErrorMsg('고민 제목과 내용을 모두 입력해 주세요.');
+          return;
+        }
+
+        const piiCheck = containsPersonalInfo(`${cleanTitle} ${cleanContent}`);
+        if (piiCheck) {
+          setErrorMsg(piiCheck);
+          return;
+        }
+
+        if (containsProfanity(cleanTitle) || containsProfanity(cleanContent)) {
+          setErrorMsg('부적절한 표현이나 비속어가 감지되어 등록할 수 없습니다.');
+          return;
+        }
+
+        const newPost = {
+          id: `post_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          authorId: sessionId,
+          authorName: nickname,
+          category,
+          title: cleanTitle.slice(0, 60),
+          content: cleanContent.slice(0, 800),
+          createdAt: new Date().toLocaleString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+          likedBy: [],
+          reports: 0,
+          comments: []
+        };
+
+        setPosts((prev) => [newPost, ...prev]);
+        setTitle('');
+        setContent('');
+        setLastPostAt(now);
+      };
+
+      const toggleLike = (postId) => {
+        setPosts((prev) =>
+          prev.map((p) => {
+            if (p.id !== postId) return p;
+            const already = p.likedBy.includes(sessionId);
+            return {
+              ...p,
+              likedBy: already ? p.likedBy.filter((id) => id !== sessionId) : [...p.likedBy, sessionId]
+            };
+          })
+        );
+      };
+
+      const reportPost = (postId) => {
+        setPosts((prev) =>
+          prev.map((p) => {
+            if (p.id !== postId) return p;
+            const nextReports = p.reports + 1;
+            return { ...p, reports: nextReports };
+          })
+        );
+        alert('신고가 접수되었습니다. 부적절한 게시물은 관리 기준에 따라 숨김 처리됩니다.');
+      };
+
+      const deletePost = (postId) => {
+        setPosts((prev) => prev.filter((p) => !(p.id === postId && p.authorId === sessionId)));
+        if (selectedPostId === postId) setSelectedPostId(null);
+      };
+
+      const addComment = (e, postId) => {
+        e.preventDefault();
+        setCommentError('');
+        const now = Date.now();
+        if (now - lastCommentAt < 4000) {
+          setCommentError('잠시 후 위로 댓글을 남겨주세요.');
+          return;
+        }
+        const trimmed = commentText.trim();
+        if (!trimmed) return;
+
+        const piiCheck = containsPersonalInfo(trimmed);
+        if (piiCheck) {
+          setCommentError(piiCheck);
+          return;
+        }
+        if (containsProfanity(trimmed)) {
+          setCommentError('부적절한 표현이 포함되어 댓글을 등록할 수 없습니다.');
+          return;
+        }
+
+        const newComment = {
+          id: `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          authorId: sessionId,
+          authorName: nickname,
+          text: trimmed.slice(0, 250),
+          createdAt: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
+        };
+
+        setPosts((prev) =>
+          prev.map((p) => (p.id === postId ? { ...p, comments: [...p.comments, newComment] } : p))
+        );
+        setCommentText('');
+        setLastCommentAt(now);
+      };
+
+      const visiblePosts = posts.filter((p) => {
+        if (p.reports >= 5) return false;
+        if (categoryFilter === '전체') return true;
+        return p.category === categoryFilter;
+      });
+
+      const selectedPost = posts.find((p) => p.id === selectedPostId) || null;
+
+      return (
+        <section className="max-w-5xl mx-auto px-4 py-6 md:py-8 animate-fade-in">
+          <div className="glass-dawn-strong rounded-3xl p-6 mb-6">
+            <p className="text-xs uppercase tracking-widest text-white/80 mb-1">STARLIGHT MAILBOX · 익명 고민 게시판</p>
+            <h2 className="font-hand text-3xl md:text-4xl font-bold mb-2">별빛 우체통</h2>
+            <p className="text-xs md:text-sm text-white/90">
+              “누군가에게 털어놓는 것만으로도 마음이 조금 가벼워질 수 있어.” · 직접 작성한 편지만 우체통에 담깁니다.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* 고민 편지 작성 폼 */}
+            <form onSubmit={handleCreatePost} className="lg:col-span-5 glass-dawn-strong rounded-3xl p-5 h-fit space-y-3.5">
+              <h3 className="font-hand text-2xl font-bold">✉️ 나의 고민 보내기</h3>
+
+              <div>
+                <label className="block text-xs text-white/85 mb-1">고민 카테고리</label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-white/90 text-indigo-950 text-xs md:text-sm outline-none"
+                >
+                  {CATEGORIES.filter((c) => c !== '전체').map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs text-white/85 mb-1">편지 제목</label>
+                <input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  maxLength={60}
+                  placeholder="예) 요즘 진로 때문에 마음이 복잡해"
+                  className="w-full px-3 py-2 rounded-xl bg-white/90 text-indigo-950 text-xs md:text-sm outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-white/85 mb-1">고민 내용 (개인정보는 적지 마세요)</label>
+                <textarea
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  maxLength={800}
+                  rows={5}
+                  placeholder="털어놓고 싶은 이야기를 편하게 적어보세요."
+                  className="w-full px-3 py-2 rounded-xl bg-white/90 text-indigo-950 text-xs md:text-sm outline-none resize-none"
+                />
+                <div className="text-right text-[11px] text-white/75 mt-0.5">{content.length}/800</div>
+              </div>
+
+              {errorMsg && (
+                <div className="px-3 py-2 rounded-xl bg-rose-500/35 border border-rose-200/50 text-xs text-white">
+                  ⚠️ {errorMsg}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-white text-indigo-950 font-bold text-sm hover:bg-pink-50 transition cursor-pointer"
+              >
+                별빛 우체통에 편지 넣기
+              </button>
+            </form>
+
+            {/* 고민 편지 목록 또는 상세 보기 */}
+            <div className="lg:col-span-7 space-y-4">
+              {/* 카테고리 필터 */}
+              <div className="flex flex-wrap gap-1.5">
+                {CATEGORIES.map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => { setCategoryFilter(c); setSelectedPostId(null); }}
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                      categoryFilter === c
+                        ? 'bg-white text-indigo-950 font-bold'
+                        : 'glass-dawn text-white hover:bg-white/30'
+                    }`}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+
+              {selectedPost ? (
+                <div className="glass-dawn-strong rounded-3xl p-6 space-y-4 animate-fade-in">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      onClick={() => setSelectedPostId(null)}
+                      className="text-xs px-3 py-1 rounded-full bg-white/20 hover:bg-white/35 cursor-pointer"
+                    >
+                      ← 목록으로
+                    </button>
+                    <div className="flex items-center gap-2 text-xs">
+                      <button
+                        onClick={() => reportPost(selectedPost.id)}
+                        className="px-2.5 py-1 rounded-full bg-white/15 hover:bg-rose-400/30 cursor-pointer"
+                      >
+                        신고
+                      </button>
+                      {selectedPost.authorId === sessionId && (
+                        <button
+                          onClick={() => deletePost(selectedPost.id)}
+                          className="px-2.5 py-1 rounded-full bg-rose-400/30 hover:bg-rose-400/50 cursor-pointer"
+                        >
+                          삭제
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 text-xs text-white/85">
+                    <span className="px-2.5 py-0.5 rounded-full bg-white/25">{selectedPost.category}</span>
+                    <span>{selectedPost.authorName}</span>
+                    <span>·</span>
+                    <span>{selectedPost.createdAt}</span>
+                  </div>
+
+                  <h3 className="font-hand text-3xl font-bold">{selectedPost.title}</h3>
+                  <p className="text-sm leading-relaxed whitespace-pre-line text-white/95 bg-white/10 rounded-2xl p-4">
+                    {selectedPost.content}
+                  </p>
+
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => toggleLike(selectedPost.id)}
+                      className={`px-4 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
+                        selectedPost.likedBy.includes(sessionId)
+                          ? 'bg-pink-200 text-indigo-950'
+                          : 'bg-white/20 hover:bg-white/30 text-white'
+                      }`}
+                    >
+                      ⭐ 공감 {selectedPost.likedBy.length}
+                    </button>
+                    <span className="text-xs text-white/80">위로 댓글 {selectedPost.comments.length}개</span>
+                  </div>
+
+                  {/* 위로 댓글 */}
+                  <div className="pt-3 border-t border-white/25 space-y-3">
+                    <div className="text-xs font-semibold text-white/90">따뜻한 위로 남기기</div>
+                    {selectedPost.comments.length === 0 ? (
+                      <p className="text-xs text-white/75">아직 위로 댓글이 없어요. 첫 번째 다정한 말을 남겨보세요.</p>
+                    ) : (
+                      <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                        {selectedPost.comments.map((cmt) => (
+                          <div key={cmt.id} className="p-3 rounded-xl bg-white/15 text-xs">
+                            <div className="flex justify-between text-white/80 mb-1">
+                              <strong>{cmt.authorName}</strong>
+                              <span>{cmt.createdAt}</span>
+                            </div>
+                            <p className="text-white/95 whitespace-pre-line">{cmt.text}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <form onSubmit={(e) => addComment(e, selectedPost.id)} className="flex gap-2">
+                      <input
+                        value={commentText}
+                        onChange={(e) => setCommentText(e.target.value)}
+                        maxLength={250}
+                        placeholder="짧은 위로의 말을 적어주세요..."
+                        className="flex-1 px-3 py-2 rounded-xl bg-white/90 text-indigo-950 text-xs outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-xl bg-white text-indigo-950 font-bold text-xs cursor-pointer"
+                      >
+                        남기기
+                      </button>
+                    </form>
+                    {commentError && <p className="text-xs text-rose-100">⚠️ {commentError}</p>}
+                  </div>
+                </div>
+              ) : visiblePosts.length === 0 ? (
+                <div className="glass-dawn-strong rounded-3xl p-10 text-center">
+                  <div className="text-4xl mb-3">🌌</div>
+                  <h3 className="font-hand text-2xl font-bold mb-1">아직 도착한 별빛 편지가 없어요</h3>
+                  <p className="text-xs md:text-sm text-white/85">
+                    왼쪽에서 첫 번째 고민 편지를 적어보거나 다른 카테고리를 선택해 보세요.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {visiblePosts.map((post) => {
+                    const isLiked = post.likedBy.includes(sessionId);
+                    return (
+                      <div
+                        key={post.id}
+                        onClick={() => setSelectedPostId(post.id)}
+                        className="glass-dawn-strong rounded-2xl p-5 hover:bg-white/35 transition cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs text-white/80 mb-1.5">
+                          <span className="px-2.5 py-0.5 rounded-full bg-white/25 text-white">{post.category}</span>
+                          <span>{post.createdAt}</span>
+                        </div>
+                        <h4 className="font-hand text-2xl font-bold mb-1">{post.title}</h4>
+                        <p className="text-xs md:text-sm text-white/90 line-clamp-2 mb-3">{post.content}</p>
+                        <div className="flex items-center justify-between text-xs text-white/85">
+                          <span>익명 · {post.authorName}</span>
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); toggleLike(post.id); }}
+                              className={`px-2.5 py-1 rounded-full font-semibold cursor-pointer ${
+                                isLiked ? 'bg-pink-200 text-indigo-950' : 'bg-white/20 hover:bg-white/30'
+                              }`}
+                            >
+                              ⭐ {post.likedBy.length}
+                            </button>
+                            <span>💬 {post.comments.length}</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    // ---------------------------------------------------------
+    // 9. 다섯 번째 페이지: 달빛 라운지 (실제 사용자 간 실시간 채팅)
+    // ---------------------------------------------------------
+    const ROOM_TOPICS = ['오늘 하루 어땠어?', '잠이 오지 않는 사람들', '취업 때문에 고민인 사람들', '그냥 아무 이야기나 해요', '새벽 감성 수다방'];
+    const LOUNGE_STORAGE_KEY = 'campus_2am_lounge_v1';
+
+    function LoungePage({ sessionId, nickname }) {
+      const [rooms, setRooms] = useState(() => {
+        try {
+          const saved = localStorage.getItem(LOUNGE_STORAGE_KEY);
+          return saved ? JSON.parse(saved) : [];
+        } catch {
+          return [];
+        }
+      });
+      const [activeRoomId, setActiveRoomId] = useState(null);
+      const [showCreateModal, setShowCreateModal] = useState(false);
+      const [roomTitle, setRoomTitle] = useState('');
+      const [roomDesc, setRoomDesc] = useState('');
+      const [roomTopic, setRoomTopic] = useState(ROOM_TOPICS[0]);
+      const [isPrivate, setIsPrivate] = useState(false);
+      const [password, setPassword] = useState('');
+      const [unlockInput, setUnlockInput] = useState('');
+      const [unlockedRoomIds, setUnlockedRoomIds] = useState([]);
+      const [createError, setCreateError] = useState('');
+      const [chatInput, setChatInput] = useState('');
+      const [chatError, setChatError] = useState('');
+      const [lastMsgAt, setLastMsgAt] = useState(0);
+      const bottomRef = useRef(null);
+
+      // 다른 탭/창에서 변경된 내용을 즉시 동기화
+      useEffect(() => {
+        try {
+          localStorage.setItem(LOUNGE_STORAGE_KEY, JSON.stringify(rooms));
+        } catch {}
+      }, [rooms]);
+
+      useEffect(() => {
+        const onStorage = (e) => {
+          if (e.key === LOUNGE_STORAGE_KEY && e.newValue) {
+            try {
+              setRooms(JSON.parse(e.newValue));
+            } catch {}
+          }
+        };
+        window.addEventListener('storage', onStorage);
+        return () => window.removeEventListener('storage', onStorage);
+      }, []);
+
+      const activeRoom = rooms.find((r) => r.id === activeRoomId) || null;
+
+      useEffect(() => {
+        if (bottomRef.current) {
+          bottomRef.current.scrollIntoView({ behavior: 'smooth' });
+        }
+      }, [activeRoom?.messages?.length]);
+
+      const handleCreateRoom = (e) => {
+        e.preventDefault();
+        setCreateError('');
+        const t = roomTitle.trim();
+        const d = roomDesc.trim();
+        if (!t) {
+          setCreateError('채팅방 제목을 입력해 주세요.');
+          return;
+        }
+        if (isPrivate && !password.trim()) {
+          setCreateError('비밀방 비밀번호를 입력해 주세요.');
+          return;
+        }
+        if (containsProfanity(t) || containsProfanity(d)) {
+          setCreateError('부적절한 단어가 포함되어 채팅방을 만들 수 없습니다.');
+          return;
+        }
+
+        const newRoom = {
+          id: `room_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          title: t.slice(0, 36),
+          desc: (d || `${roomTopic} 주제로 편하게 대화해요.`).slice(0, 90),
+          topic: roomTopic,
+          creatorId: sessionId,
+          isPrivate,
+          password: isPrivate ? password.trim() : '',
+          participants: [sessionId],
+          messages: [
+            {
+              id: `msg_${Date.now()}`,
+              senderId: 'system',
+              senderName: '달빛 안내',
+              text: `${nickname}님이 라운지 방을 열었어요. 서로 배려하며 따뜻하게 대화해요.`,
+              time: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
+            }
+          ]
+        };
+
+        setRooms((prev) => [newRoom, ...prev]);
+        setUnlockedRoomIds((prev) => [...prev, newRoom.id]);
+        setActiveRoomId(newRoom.id);
+        setRoomTitle('');
+        setRoomDesc('');
+        setPassword('');
+        setIsPrivate(false);
+        setShowCreateModal(false);
+      };
+
+      const enterRoom = (room) => {
+        if (room.isPrivate && !unlockedRoomIds.includes(room.id) && room.creatorId !== sessionId) {
+          setUnlockInput('');
+          setActiveRoomId(room.id);
+          return;
+        }
+        setRooms((prev) =>
+          prev.map((r) =>
+            r.id === room.id && !r.participants.includes(sessionId)
+              ? { ...r, participants: [...r.participants, sessionId] }
+              : r
+          )
+        );
+        setActiveRoomId(room.id);
+      };
+
+      const handleUnlock = (e, room) => {
+        e.preventDefault();
+        if (unlockInput.trim() === room.password) {
+          setUnlockedRoomIds((prev) => [...prev, room.id]);
+          setUnlockInput('');
+        } else {
+          alert('비밀번호가 일치하지 않습니다.');
+        }
+      };
+
+      const sendMessage = (e) => {
+        e.preventDefault();
+        if (!activeRoom) return;
+        setChatError('');
+
+        const now = Date.now();
+        if (now - lastMsgAt < 1200) {
+          setChatError('너무
